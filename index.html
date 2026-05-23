@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SI-AIRKAMPUS Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            background-color: #0b1329;
+            color: #f8fafc;
+            font-family: monospace;
+        }
+
+        .card-neon {
+            background-color: #111c44;
+            border: 1px solid #1e293b;
+            border-radius: 12px;
+        }
+    </style>
+</head>
+
+<body class="p-6">
+
+    <div class="flex justify-between items-center mb-6 border-b border-slate-800 pb-4">
+        <div>
+            <h1 class="text-2xl font-bold text-cyan-400 tracking-wider">SI-AIRKAMPUS</h1>
+            <p class="text-xs text-slate-400">SMART CAMPUS WATER MONITORING SYSTEM</p>
+        </div>
+        <div class="text-right">
+            <span
+                class="text-xs text-emerald-400 animate-pulse bg-emerald-950/50 px-3 py-1 rounded-full border border-emerald-500/30">●
+                SIARAN LANGSUNG</span>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+        <div class="card-neon p-5">
+            <p class="text-xs text-slate-400">VOLUME AIR</p>
+            <p class="text-5xl font-bold text-amber-400 my-2" id="txt-volume">0%</p>
+            <p class="text-xs text-slate-500" id="txt-label-volume">Membaca sensor...</p>
+        </div>
+        <div class="card-neon p-5">
+            <p class="text-xs text-slate-400">SUHU DISPENSER</p>
+            <p class="text-5xl font-bold text-cyan-400 my-2" id="txt-suhu">0°C</p>
+            <p class="text-xs text-slate-500">Parameter Suhu Ruang</p>
+        </div>
+        <div class="card-neon p-5">
+            <p class="text-xs text-slate-400">STATUS SISTEM</p>
+            <p class="text-3xl font-bold my-4 text-emerald-400" id="txt-status">STABIL</p>
+            <p class="text-xs text-slate-500" id="txt-deskripsi">Sistem berjalan normal</p>
+        </div>
+    </div>
+
+    <div class="card-neon p-5">
+        <p class="text-xs text-slate-400 mb-4">TREN TELEMETRI DATA REAL-TIME</p>
+        <div class="h-64">
+            <canvas id="chartTren" class="w-full h-full"></canvas>
+        </div>
+    </div>
+
+    <script>
+        // Inisialisasi Chart.js untuk grafik
+        const ctx = document.getElementById('chartTren').getContext('2d');
+        const dataHistori = { labels: [], datasets: [{ label: 'Volume Air (%)', borderColor: '#22d3ee', backgroundColor: 'rgba(34, 211, 238, 0.1)', data: [], fill: true, tension: 0.3 }] };
+        const chart = new Chart(ctx, { type: 'line', data: dataHistori, options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: 0, max: 100 } } } });
+
+        // URL Firebase langsung menggunakan endpoint .json (Bypass SDK)
+        const urlFirebase = "https://si-airkampus-default-rtdb.asia-southeast1.firebasedatabase.app/telemetry.json";
+
+        async function ambilDataFirebase() {
+            try {
+                const response = await fetch(urlFirebase);
+                const data = await response.json();
+
+                if (data) {
+                    // Update Angka Digital
+                    document.getElementById('txt-volume').innerText = data.volume + "%";
+                    document.getElementById('txt-suhu').innerText = data.suhu + "°C";
+
+                    // Update Status Logika
+                    const statusEl = document.getElementById('txt-status');
+                    const descEl = document.getElementById('txt-deskripsi');
+                    if (data.volume <= 20) {
+                        statusEl.innerText = "KRITIS / HABIS"; statusEl.className = "text-3xl font-bold my-4 text-rose-500 animate-pulse";
+                        descEl.innerText = "Perlu segera dilakukan pengisian ulang galon.";
+                        document.getElementById('txt-label-volume').innerText = "▼ Kritis";
+                    } else {
+                        statusEl.innerText = "AMAN"; statusEl.className = "text-3xl font-bold my-4 text-emerald-400";
+                        descEl.innerText = "Ketersediaan logistik air dalam kondisi prima.";
+                        document.getElementById('txt-label-volume').innerText = "▲ Kondisi Penuh";
+                    }
+
+                    // Update Real-time Grafik Line Chart
+                    const waktuSekarang = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                    if (dataHistori.labels.length > 8) { dataHistori.labels.shift(); dataHistori.datasets[0].data.shift(); }
+                    dataHistori.labels.push(waktuSekarang);
+                    dataHistori.datasets[0].data.push(data.volume);
+                    chart.update();
+                }
+            } catch (error) {
+                console.error("Gagal mengambil data dari Firebase:", error);
+            }
+        }
+
+        // Eksekusi otomatis setiap 3 detik sekali
+        ambilDataFirebase();
+        setInterval(ambilDataFirebase, 3000);
+    </script>
+</body>
+
+</html>
